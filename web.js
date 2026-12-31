@@ -2,7 +2,7 @@
 // with the whole app in it, programs run in workers of their own, progress stays on the device.
 "use strict";
 const klao = (() => {
-  const BUILD = "df4bc4d065758a3e", SIZES = JSON.parse('{"klao.zip": 108039, "py/pyodide.asm.mjs": 1250259, "py/pyodide.asm.wasm": 9597892, "py/python_stdlib.zip": 2545550, "lua/lib/Luau.Web.Asyncify.js": 1309517}'), LIMIT = 5000, MOST = 200000;
+  const BUILD = "4ee155c7703b3661", SIZES = JSON.parse('{"klao.zip": 108039, "py/pyodide.asm.mjs": 1250259, "py/pyodide.asm.wasm": 9597892, "py/python_stdlib.zip": 2545550, "lua/lib/Luau.Web.Asyncify.js": 1309517}'), LIMIT = 5000, MOST = 200000;
 
   // ---------- saved on this device ----------
   const base = new Promise((done, fail) => {
