@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="หัดเขียน code ตั้งแต่ศูนย์ เป็นด่านสั้นๆ เล่นบนมือถือได้ ไม่ต้องใช้เน็ต">
+<meta name="apple-mobile-web-app-title" content="ขัดเกลา">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-apple.png">
+<meta name="theme-color" content="#dbe2e0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131918" media="(prefers-color-scheme: dark)">
+<title>ขัดเกลา</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">ข้ามไปที่โจทย์</a>
+<nav class="rail" aria-label="ระดับ">
+  <p class="brand">ขัดเกลา</p>
+  <a class="way" href="#path" data-place="path"><b>เส้นทาง<i> 0 ถึง 100</i></b> <span id="know"></span></a>
+  <p class="shelf">โจทย์ฝึก</p>
+  <div id="sheets"></div>
+  <div class="places">
+    <a href="#interview" data-place="interview"><i>ห้อง</i>สัมภาษณ์</a>
+    <a href="#bench" data-place="bench">โต๊ะว่าง</a>
+    <a href="#devices" data-place="devices"><i>เล่น</i>เครื่องอื่น</a>
+  </div>
+</nav>
+<main id="main" tabindex="-1"><p class="soft">กำลังเปิด…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="web.js"></script>
+<script src="path.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
