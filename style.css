@@ -129,11 +129,20 @@ pre.out { margin: 12px 0 0; padding: 12px 14px; background: var(--ink); color: v
 /* ---- เกลา ---- */
 .coach { grid-column: 1 / -1; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 22px; align-items: end; background: var(--sheet); }
 .work > .coach { position: sticky; top: 0; z-index: 3; margin: 0 -6px; padding: 10px 6px 14px; }
+.coach > :first-child { grid-row: 1; }
+.talk { display: contents; }  /* so เกลา stands beside the words, not beside the buttons under them */
+.talk > * { grid-column: 2; min-width: 0; }
 .klao svg { display: block; width: 100%; }
-.klao [class*="on-"] { display: none; }
-[data-mood=idle] .on-idle, [data-mood=think] .on-think, [data-mood=happy] .on-happy, [data-mood=wow] .on-wow, [data-mood=oops] .on-oops, [data-mood=puzzled] .on-puzzled { display: inline !important; }
+.klao [class*="on-"], .peek { display: none; }
+[data-mood=idle] .on-idle, [data-mood=think] .on-think, [data-mood=happy] .on-happy, [data-mood=wow] .on-wow, [data-mood=oops] .on-oops, [data-mood=puzzled] .on-puzzled,
+[data-mood=aura] .on-aura, [data-mood=sixseven] .on-sixseven, [data-mood=cook] .on-cook, [data-mood=cooked] .on-cooked, [data-mood=lockin] .on-lockin, [data-mood=stress] .on-stress,
+[data-mood=calm] .on-calm, [data-mood=stare] .on-stare, [data-mood=clap] .on-clap, [data-mood=call] .on-call, [data-mood=what] .on-what { display: inline !important; }
 .klao .skin { fill: #da7756; }
+.klao .hand { fill: #b9593c; }
 .klao .prop { fill: var(--ink); }
+.klao .glow { fill: #8b5cf6; opacity: .38; }
+.tag { display: block; width: fit-content; max-width: 100%; margin: 6px auto 0; padding: 1px 8px 2px; border-radius: 5px; background: var(--ink); color: var(--sheet); font-size: .8125rem; font-weight: 700; line-height: 1.35; text-align: center; text-wrap: balance; }
+.tag:empty { visibility: hidden; }  /* the place stays, so nothing jumps */
 /* Whole-pixel steps, so the drawing never leaves its grid. */
 .klao .eyes { transform-origin: 0 1.5px; animation: blink 5.5s infinite; }
 @keyframes blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(.25); } }
@@ -143,10 +152,29 @@ pre.out { margin: 12px 0 0; padding: 12px 14px; background: var(--ink); color: v
 @keyframes hop { 20% { transform: translateY(-.5px); } 40% { transform: translateY(-1px); } 70% { transform: translateY(-.5px); } 85% { transform: none; } }
 .talking[data-mood=oops] .all { animation: shake .2s steps(1) 3; }
 @keyframes shake { 25% { transform: translateX(-.5px); } 75% { transform: translateX(.5px); } }
+/* Memes: each has one move of its own. */
+[data-mood=sixseven] .see { transform: translateY(-1px); animation: seesaw .5s steps(1) 7; }
+[data-mood=sixseven] .saw { transform: translateY(1px); animation: seesaw .5s steps(1) 7 reverse; }
+@keyframes seesaw { 0%, 100% { transform: translateY(-1px); } 50% { transform: translateY(1px); } }
+.talking .shades { animation: shades .7s steps(5); }
+@keyframes shades { from { transform: translateY(-4px); } }
+[data-mood=aura] .glow { animation: glow .3s steps(1) 12; }
+@keyframes glow { 50% { opacity: .2; } }
+[data-mood=cooked] g.on-cooked { animation: flicker .3s steps(1) infinite; }
+@keyframes flicker { 50% { transform: translateY(.5px); } }
+[data-mood=cook] .toss { animation: toss 1.2s steps(1) infinite; }
+@keyframes toss { 0%, 60%, 100% { transform: none; } 10%, 50% { transform: translateY(-1px); } 20%, 40% { transform: translateY(-2px); } 30% { transform: translateY(-2.5px); } }
+[data-mood=stress] .needle { animation: shake .16s steps(1) 14; }
+[data-mood=clap] .palm-a { animation: clap .6s steps(1) 4; }
+[data-mood=clap] .palm-b { animation: clap .6s steps(1) 4 reverse; }
+@keyframes clap { 50% { transform: translateX(.5px); } }
+[data-mood=call] .buzz { animation: shake .1s steps(1) 20; }
+.talking[data-mood=what] .big { transform-origin: 5.5px -1px; animation: zoom .4s steps(4); }
+@keyframes zoom { from { transform: scale(.4); } }
 .talking .bubble { animation: pop .22s ease-out; }
 @keyframes pop { from { transform: scale(.97); } }
 .bubble { position: relative; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px 14px; transform-origin: 0 80%; }
-.bubble::before { content: ""; position: absolute; left: -9px; bottom: 26px; width: 16px; height: 16px; background: inherit; border: solid var(--line); border-width: 0 0 1px 1px; rotate: 45deg; }
+.bubble::before { content: ""; position: absolute; left: -9px; bottom: min(36px, 50% - 8px); width: 16px; height: 16px; background: inherit; border: solid var(--line); border-width: 0 0 1px 1px; rotate: 45deg; }
 .bubble p { max-width: 76ch; white-space: pre-line; }
 .said { display: flex; gap: 10px; align-items: center; font-size: 1.1875rem; line-height: 1.45; margin-bottom: 2px; }
 .badge { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-weight: 700; font-size: .9375rem; line-height: 1; }
@@ -156,6 +184,9 @@ pre.out { margin: 12px 0 0; padding: 12px 14px; background: var(--ink); color: v
 .answer { margin-top: 4px; }
 .btn.small { min-height: 36px; padding: 4px 14px; font-size: .9375rem; margin-top: 8px; }
 .coach .acts { margin-top: 10px; }
+.sound { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--soft); cursor: pointer; }
+.sound:hover { color: var(--ink); }
+.sound svg { width: 24px; }
 .tally { margin-top: 18px; font-weight: 700; }
 .tally.yes { color: var(--good); } .tally.no { color: var(--bad); }
 
@@ -226,7 +257,7 @@ body.playing { display: block; background: var(--sheet); }
 .playing .rail { display: none; }
 .playing main { padding: 0; min-height: 100vh; display: grid; grid-template-rows: 1fr auto; }
 .play { width: 100%; max-width: 760px; margin: 0 auto; padding: 18px 20px 40px; }
-.play-top { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; margin-bottom: 26px; }
+.play-top { display: grid; grid-template-columns: auto 1fr auto auto; gap: 14px; align-items: center; margin-bottom: 26px; }
 .play .coach { margin-bottom: 22px; align-items: end; }
 .play .said { font-size: 1.25rem; margin: 0; }
 .play .bubble > p + p { margin-top: 6px; }
@@ -359,6 +390,9 @@ textarea.note.short { min-height: 60px; margin-top: 6px; }
   .play { padding: 12px 16px 28px; }
   .play-top { margin-bottom: 18px; }
   .play .said { font-size: 1.125rem; }
+  .peek { display: block; position: absolute; right: 16px; bottom: 100%; width: 64px; pointer-events: none; }
+  .foot:not(.yes, .no) .peek { display: none; }
+  .work .fields ~ .coach, .work .ed ~ .coach { margin-top: 18px; scroll-margin-top: 12px; }
   .foot-in { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
   .foot .btn.main { min-width: 140px; }
 }

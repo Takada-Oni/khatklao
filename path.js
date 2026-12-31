@@ -4,8 +4,9 @@
 
 // Each unit is a sanding disc: [how fine the grain is, colour]. It starts rough and ends smooth.
 const DISCS = [[60, "#8a3427"], [80, "#7d5310"], [110, "#5d5a14"], [150, "#2f6b3c"], [220, "#13646a"], [320, "#1d5784"], [500, "#2b4e98"], [800, "#5c3d96"], [1200, "#7b2f68"], [2000, "#30383a"]];
-const YES = ["ถูกกก", "นั่นแหละ", "แม่นอยู่", "คมมาก", "เข้าทางเลย", "ใช่เลย bro"];
-const NO = ["เกือบแล้ว", "อ้าว ไม่ใช่อันนี้", "ใกล้แล้ว bro", "โดนหลอกซะแล้ว", "พลาดได้ ไม่เป็นไร"];
+const YES = ["ทำถึง!", "จึ้งมาก", "โฮ่งมาก", "ชีเสิร์ฟ", "W เลย", "เริ่ดๆ", "no cap ถูกเป๊ะ", "ใช่เลย bro", "นั่นแหละ", "แม่นอยู่"];
+const NO = ["วอดส์ ไม่ใช่อันนี้", "โดนตัวหลอกตีเก๊ซะแล้ว", "บ้งได้ ไม่เป็นไร", "พลาดได้ อย่าเพิ่งนอยด์", "เกือบแล้ว", "ใกล้แล้ว bro"];
+const HOLD_ON = ["ใจเย็น อย่าเพิ่งสลิ้งแตก", "คอร์ติซอลพุ่งแล้ว ดื่มน้ำก่อน", "อย่าเพิ่ง crash out ค่อยๆ ไล่ดู"];
 const any = list => list[Math.floor(Math.random() * list.length)];
 
 const inline = text => text.split("`").map((t, i) => i % 2 ? h("code", {}, t) : t);
@@ -107,13 +108,13 @@ async function lessonPage(id, jump) {
   const unit = L.unit ? L.unit - 1 : 0, asked = L.items.filter(i => i.kind !== "say").length, queue = [...L.items];
   document.documentElement.style.setProperty("--u", DISCS[unit][1]);
   const missed = new Set(), cleared = new Set(), bar = sandbar(0, unit);
-  let passed = 0, run = 0, mistakes = 0, now = null, phase = "ask";
+  let passed = 0, run = 0, slips = 0, mistakes = 0, now = null, phase = "ask", opened = false;
 
   const box = h("div", { className: "card" }), said = h("div", { className: "said-back", "aria-live": "polite" });
   const go = h("button", { className: "btn main", type: "button", onclick: () => press() }), extra = h("div", { className: "extra" });
   const foot = h("footer", { className: "foot" }, h("div", { className: "foot-in" }, said, h("div", { className: "acts" }, extra, go)));
   main.replaceChildren(h("div", { className: "play" },
-    h("header", { className: "play-top" }, h("a", { className: "btn quiet", href: "#path" }, "ออก"), bar, h("span", { className: "soft small" }, LANGS[lang])), box), foot);
+    h("header", { className: "play-top" }, h("a", { className: "btn quiet", href: "#path" }, "ออก"), bar, h("span", { className: "soft small" }, LANGS[lang]), soundButton()), box), foot);
 
   const keys = e => {
     if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && e.target.tagName !== "TEXTAREA" && e.target !== go && e.target.tagName !== "A") {
@@ -134,10 +135,12 @@ async function lessonPage(id, jump) {
     phase = "ask";
     foot.className = "foot";
     said.replaceChildren(); extra.replaceChildren();
-    const klao = coachBox(), again = missed.has(now.id);
+    const klao = coachBox(), again = missed.has(now.id), big = !opened && (jump || L.boss);
+    opened = true;
     now.ui = KINDS[now.kind](now, { ready, klao, extra, press: () => press() });
     box.replaceChildren(klao.el, now.ui.el);
-    klao.say(now.kind === "say" ? { mood: "idle", head: now.head, text: now.text } : { mood: again ? "think" : "idle", head: now.q, text: again ? "ข้อนี้มาแก้มือกัน" : "" });
+    klao.say({ mood: big ? "lockin" : again ? "think" : "idle", head: now.kind === "say" ? now.head : now.q,
+      text: [big && (jump ? "สอบข้ามบท เช็คเกลียวกันหน่อย ล็อกอินได้" : "ด่านท้ายบท เช็คเกลียวกันหน่อย ล็อกอินได้"), now.kind === "say" ? now.text : again && "ข้อนี้มาแก้มือกัน"].filter(Boolean).join("\n") }, !big);
     now.klao = klao;
     go.textContent = { say: "เข้าใจแล้ว ไปต่อ", match: "จับให้ครบทุกคู่" }[now.kind] || "ตรวจ";
     ready(now.kind === "say" || now.ui.open);
@@ -159,35 +162,36 @@ async function lessonPage(id, jump) {
     if (r.ok) right(r); else wrong(r);
   }
 
-  function answer(kind, mood, head, ...body) {
+  function answer(kind, [mood, head, caption], ...body) {
     foot.className = "foot " + kind;
     said.replaceChildren(h("b", {}, head), ...body.filter(Boolean));
-    now.klao.el.dataset.mood = mood;
-    now.klao.el.classList.remove("talking"); void now.klao.el.offsetWidth; now.klao.el.classList.add("talking");
-    setTimeout(() => now && now.klao.el.classList.remove("talking"), 1500);
+    now.klao.pose(mood, { caption });
   }
   const why = text => text && h("p", {}, inline(text));
 
   function right(r) {
-    const first = !missed.has(now.id) && !r.slips;
+    const first = !missed.has(now.id) && !r.slips, back = missed.has(now.id);
+    slips = 0;
     run = first ? run + 1 : 0;
     if (first) cleared.add(now.id);
     passed++;
     bar.move(passed / asked);
     now.ui.lock && now.ui.lock(true);
-    answer("yes", run >= 3 ? "wow" : "happy", first && run && run % 5 === 0 ? `ถูกรวด ${run} ข้อ ไม่ธรรมดาแล้วนะ` : any(YES), why(now.why));
+    answer("yes", run === 7 ? ["sixseven", "ถูกรวด 7 ข้อ หก เจ็ดดด"] : run && run % 5 === 0 ? ["aura", `ถูกรวด ${run} ข้อ ออร่า +${run * 1000}`, `aura +${run * 1000}`]
+      : back ? ["calm", "แก้มือสำเร็จ คอร์ติซอลลงได้"] : [run >= 3 ? "wow" : "happy", any(YES)], why(now.why));
     phase = "next"; extra.replaceChildren(); go.textContent = "ไปต่อ"; ready(true);
     go.focus({ preventScroll: true });
   }
 
   function wrong(r) {
-    run = 0; mistakes++;
+    run = 0; mistakes++; slips++;
     missed.add(now.id); cleared.delete(now.id);
     if (jump && mistakes > 2) return failed();
-    if (r.stay) return answer("no", "oops", r.head, ...r.body);  // written code can be corrected on the spot
+    const tense = slips >= 3 && "stress";
+    if (r.stay) return answer("no", [tense || r.mood || "oops", r.head], ...r.body, tense && h("p", { className: "small" }, any(HOLD_ON)));  // written code can be corrected on the spot
     now.ui.lock && now.ui.lock(false);
     queue.push({ ...now });
-    answer("no", "oops", r.head || any(NO), r.shows, why(now.why), h("p", { className: "small" }, "เดี๋ยวข้อนี้วนกลับมาให้แก้มือ"));
+    answer("no", [tense || "oops", r.head || any(tense ? HOLD_ON : NO)], r.shows, why(now.why), h("p", { className: "small" }, "เดี๋ยวข้อนี้วนกลับมาให้แก้มือ"));
     phase = "next"; extra.replaceChildren(); go.textContent = "ไปต่อ"; ready(true);
     go.focus({ preventScroll: true });
   }
@@ -207,7 +211,7 @@ async function lessonPage(id, jump) {
   const link = (label, href, isMain) => h("a", { className: "btn" + (isMain ? " main" : ""), href, onclick: e => { if (location.hash === href) { e.preventDefault(); route(); } } }, label);
 
   function failed() {
-    ending("think", "?!", "ยังไม่ผ่านรอบนี้", "พลาดเกินสองข้อแล้ว ไม่เป็นไรเลย เรียนไล่จากที่ค้างไว้ดีกว่า แน่นกว่าด้วย หรือจะลองสอบอีกทีก็ได้", link("กลับไปแผนที่", "#path", true), link("ลองสอบอีกที", "#jump/" + id));
+    ending("cooked", "?!", "รอบนี้ cooked ไปก่อน", "พลาดเกินสองข้อแล้ว ไม่เป็นไรเลย เรียนไล่จากที่ค้างไว้ดีกว่า แน่นกว่าด้วย หรือจะลองสอบอีกทีก็ได้", link("กลับไปแผนที่", "#path", true), link("ลองสอบอีกที", "#jump/" + id));
   }
 
   async function finish() {
@@ -222,10 +226,10 @@ async function lessonPage(id, jump) {
     const lessons = allLessons(), next = lessons.find(l => !r.path.done.includes(l.id)), gained = knowledge() - before, clean = missed.size === 0;
     const count = asked - missed.size, tail = `ถูกตั้งแต่ครั้งแรก ${count} จาก ${asked} ข้อ` + (r.streak > 1 ? `\nเล่นติดกัน ${r.streak} วันแล้วนะ` : "");
     const u = L.unit && S.path[L.unit - 1], practice = L.boss && u.practice[0], tool = L.boss && id !== "review" && (r.path.built[L.unit] || 0) < u.project.steps;
-    const head = !next && gained ? "ครบ 100 แล้ววว bro" : jump ? "ข้ามได้ ของมันมีอยู่แล้วนี่" : id === "review" ? "ทบทวนเสร็จ แน่นขึ้นอีกหน่อย" : L.boss ? `จบบท ${u.name} แล้ว` : clean ? "ไม่พลาดเลยสักข้อ" : "ผ่านด่านแล้ว";
+    const head = !next && gained ? "ครบ 100 แล้ววว bro" : jump ? "ข้ามได้ mog ข้อสอบไปแล้ว" : id === "review" ? "ทบทวนเสร็จ แน่นขึ้นอีกหน่อย" : L.boss ? `จบบท ${u.name} แล้ว ทีมชาติโทรตาม` : clean ? any(["ไม่พลาดเลยสักข้อ คนไทยคนแรก", "ไม่พลาดเลยสักข้อ ทำถึงมาก"]) : any(["ผ่านด่านแล้ว ปรบมือให้", "ผ่านแล้ว ด่านนี้ให้สองเต็มสิบ อย่าบอกใครว่าดี"]);
     const more = tool ? (clean ? "" : "ข้อที่พลาดเก็บไว้ให้แล้ว กดทบทวนเมื่อไหร่ก็เจอกัน\n") + "เอาของในบทนี้มาสร้างโปรแกรมจริงกันไหม พิมพ์คุยกับมันได้ด้วย\n" : !next && gained ? "ตอนนี้นายอ่าน code ออก เขียนเองได้ แล้วก็เล่าให้คนอื่นฟังเป็น ต่อไปลุยโจทย์ฝึกกับห้องสัมภาษณ์ได้เลย\n"
       : clean ? "" : "ข้อที่พลาดเก็บไว้ให้แล้ว กดทบทวนเมื่อไหร่ก็เจอกัน\n";
-    ending(clean || L.boss ? "wow" : "happy", clean ? "!!" : "!", head, more + tail,
+    ending(L.boss && id !== "review" && !jump || !next && gained ? "call" : clean || jump ? "aura" : "clap", clean ? "!!" : "!", head, more + tail,
       tool && link(`สร้าง${u.project.name}`, "#build/" + L.unit, true),
       next ? link(`ด่านต่อไป: ${next.title}`, "#go/" + next.id, !tool) : link("ไปห้องสัมภาษณ์", "#interview", !tool),
       practice && link(`ลองโจทย์เบอร์ ${practice}`, "#" + practice), link("กลับไปแผนที่", "#path"));
@@ -295,22 +299,24 @@ async function buildPage(unit) {
   document.documentElement.style.setProperty("--u", DISCS[unit - 1][1]);
   let at = P.at, fails = 0, phase = "ask", unsaved = null, timer;
   const saveNow = () => { clearTimeout(timer); if (unsaved !== null) { keep("program", { unit, lang: l, text: unsaved }); unsaved = null; } };
-  const changed = text => { unsaved = text; clearTimeout(timer); timer = setTimeout(saveNow, 700); term.stale(); };
+  const changed = text => { unsaved = text; clearTimeout(timer); timer = setTimeout(saveNow, 700); term.stale(); if (phase === "ask" && P.steps[at]) klao.cooking(); };
   const ed = editor(P.code, l, "ช่องเขียน code", changed, () => term.start()), term = terminal(ed, l);
   const klao = coachBox(), bar = sandbar(at / P.steps.length, unit - 1), brief = h("div", { className: "fields" }), answer = h("div");
   const said = h("div", { className: "said-back", "aria-live": "polite" }), extra = h("div", { className: "extra" });
   const go = h("button", { className: "btn main", type: "button", onclick: () => press() }), foot = h("footer", { className: "foot wide" }, h("div", { className: "foot-in" }, said, h("div", { className: "acts" }, extra, go)));
-  const count = h("span", { className: "soft small" });
+  const count = h("span", { className: "soft small" }), peek = h("div", { className: "klao peek" });  // stands on the bar on phones, where the coach is out of sight
+  peek.innerHTML = KLAO; foot.prepend(peek);
   main.replaceChildren(h("div", { className: "play maker" },
-    h("header", { className: "play-top" }, h("a", { className: "btn quiet", href: "#path" }, "ออก"), bar, count),
+    h("header", { className: "play-top" }, h("a", { className: "btn quiet", href: "#path" }, "ออก"), bar, count, soundButton()),
     h("div", { className: "bench-two" }, h("div", { className: "fields" }, klao.el, brief, ed.el, answer), term.el)), foot);
   leave = () => { saveNow(); document.body.classList.remove("playing"); leave = null; };
 
   const quiet = (text, onclick) => h("button", { className: "btn quiet", type: "button", onclick }, text);
   const react = (kind, mood, head, ...body) => {
+    klao.pose(mood);
+    peek.dataset.mood = mood;
     foot.className = "foot wide " + kind;
     said.replaceChildren(h("b", {}, head), ...body.filter(Boolean));
-    klao.el.dataset.mood = mood;
   };
 
   function show(opening) {
@@ -320,16 +326,16 @@ async function buildPage(unit) {
     said.replaceChildren(); answer.replaceChildren(); extra.replaceChildren();
     count.textContent = s ? `ขั้นที่ ${at + 1} จาก ${P.steps.length}` : LANGS[l];
     if (!s) {
-      klao.say({ mood: opening ? "happy" : "wow", badge: opening ? null : "!!", head: opening ? P.name : `${P.name} เสร็จแล้ว!`, text: P.done });
+      klao.say({ mood: opening ? "happy" : "call", badge: opening ? null : "!!", head: opening ? P.name : `${P.name} เสร็จแล้ว! ทีมชาติโทรตาม`, text: P.done }, opening);
       brief.replaceChildren(h("div", { className: "wants" }, h("b", {}, "อยากไปต่อ ลองเพิ่มเอง ไม่มีตรวจ"), h("ul", {}, P.more.map(m => h("li", {}, m)))));
       extra.append(quiet("คัดลอก code", () => copy(ed.value, "คัดลอกแล้ว")));
       go.textContent = "กลับไปแผนที่";
     } else {
-      klao.say({ mood: "idle", head: s.title, text: s.text });
+      klao.say({ mood: "lockin", head: s.title, text: s.text }, true);
       brief.replaceChildren(...[h("div", { className: "wants" }, h("b", {}, "ขั้นนี้ต้องมี"), h("ul", {}, s.wants.map(w => h("li", {}, w)))),
         s.show && h("div", { className: "given" }, h("span", { className: "soft small" }, "หน้าตาประมาณนี้"), viewer(s.show, l)),
         opening && P.borrowed && h("p", { className: "soft small" }, `ขั้นก่อนหน้าทำไว้ในภาษาอื่น เลยใส่ code ${LANGS[l]} ให้เริ่มต่อได้เลย`)].filter(Boolean));
-      extra.append(quiet("ใบ้หน่อย", () => klao.say({ mood: "think", head: s.title, text: s.hint })));
+      extra.append(quiet("ใบ้หน่อย", () => klao.say({ mood: "think", head: s.title, text: s.hint }, true)));
       go.textContent = "ตรวจขั้นนี้";
     }
     scrollTo(0, 0);
@@ -365,8 +371,8 @@ async function buildPage(unit) {
         return;
       }
       if (r.turns) term.show(r, "อันนี้เราลองเล่นให้ดู"); else ed.mark(r.line);
-      react("no", "oops", r.head, r.err && h("pre", {}, r.err), r.why && h("p", {}, inline(r.why)));
-      if (++fails >= 2) offerAnswer(s);
+      react("no", ++fails >= 3 ? "stress" : r.mood || "oops", r.head, r.err && h("pre", {}, r.err), r.why && h("p", {}, inline(r.why)));
+      if (fails >= 2) offerAnswer(s);
     }, "กำลังลองเล่น…");
     if (phase === "next") { go.textContent = at + 1 < P.steps.length ? "ไปขั้นต่อไป" : "ดูผลงาน"; go.focus({ preventScroll: true }); }
   }
@@ -491,8 +497,8 @@ const KINDS = {
   write(item, ui) {
     let fails = 0;
     const given = (code, label) => code && h("div", { className: "given" }, h("span", { className: "soft small" }, label), viewer(code, lang));
-    const ed = editor(item.start, lang, "ช่องเขียน code", () => {}, ui.press);
-    const hint = h("button", { className: "btn quiet", type: "button", onclick: () => ui.klao.say({ mood: "think", head: item.q, text: item.hint }) }, "ใบ้หน่อย");
+    const ed = editor(item.start, lang, "ช่องเขียน code", () => { if (!document.querySelector(".foot.yes")) ui.klao.cooking(); }, ui.press);
+    const hint = h("button", { className: "btn quiet", type: "button", onclick: () => ui.klao.say({ mood: "think", head: item.q, text: item.hint }, true) }, "ใบ้หน่อย");
     const give = h("button", { className: "btn quiet", type: "button", onclick: () => { ed.value = item.solution + "\n"; toast("ใส่เฉลยให้แล้ว อ่านให้เข้าใจก่อนกดตรวจนะ"); } }, "ดูเฉลย");
     ui.extra.append(hint);
     const block = (label, text) => h("div", {}, h("span", { className: "small" }, label), outBox(text));
@@ -502,7 +508,7 @@ const KINDS = {
         if (r.ok) { ed.mark(null); return r; }
         if (++fails >= 2 && !give.isConnected) ui.extra.append(give);
         ed.mark(r.line || null);
-        return { ok: false, stay: true, head: r.head, body: [r.err && h("pre", {}, r.err), r.why && h("p", {}, inline(r.why)), r.given && h("div", {}, h("span", { className: "small" }, "ตอนที่ให้แบบนี้"), viewer(r.given, lang)),
+        return { ok: false, stay: true, mood: r.mood, head: r.head, body: [r.err && h("pre", {}, r.err), r.why && h("p", {}, inline(r.why)), r.given && h("div", {}, h("span", { className: "small" }, "ตอนที่ให้แบบนี้"), viewer(r.given, lang)),
           r.want !== undefined && h("div", { className: "versus" }, block("ต้องได้", r.want), block("ของนายได้", r.got))] };
       } };
   },

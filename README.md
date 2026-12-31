@@ -3,6 +3,9 @@
 หัดเขียน code ตั้งแต่ศูนย์ เป็นด่านสั้นๆ ภาษาไทย ใช้ Python, JavaScript หรือ Luau
 Code ที่เขียนรันในเครื่องของคนเล่น ความคืบหน้าเก็บอยู่ในเครื่อง ไม่มีบัญชี และไม่ส่งอะไรออกไป
 
+เปิดตอนมีเน็ตครั้งแรกครั้งเดียว หลังจากนั้นเล่นแบบไม่มีเน็ตได้
+
+- คอม: เปิดใน Chrome หรือ Edge แล้วกดไอคอนติดตั้งท้ายช่องที่อยู่เว็บ
 - Android: เปิดใน Chrome แล้วเลือก "ติดตั้งแอป"
 - iPhone, iPad: เปิดใน Safari กดแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"
 
@@ -15,5 +18,7 @@ Code ที่เขียนรันในเครื่องของคน
 | [Pyodide](https://github.com/pyodide/pyodide) 314.0.8 | Python ใน browser | MPL-2.0 (ตัว Python เองเป็น PSF-2.0) |
 | [luau-web](https://github.com/xNasuni/luau-web) 1.5.1 | Luau ใน browser แก้ `index.js` ให้ใช้ตัวรันแบบ Asyncify เสมอ | MIT ดู [lua/LICENSE](lua/LICENSE) |
 | [Luau](https://github.com/luau-lang/luau) | ตัวภาษา | MIT, Copyright (c) 2019-2025 Roblox Corporation, Copyright (c) 1994-2019 Lua.org, PUC-Rio |
+
+เสียงกับท่ามีมของโค้ชทำขึ้นเองทั้งหมด ไม่ได้เอารูปหรือคลิปของใครมา
 
 ตัวละครโค้ชวาดตาม Claw'd ซึ่งเป็นมาสคอตของ Anthropic โปรเจกต์นี้ทำเพื่อหัดเรียนเอง ไม่ได้เกี่ยวข้องหรือได้รับการรับรองจาก Anthropic

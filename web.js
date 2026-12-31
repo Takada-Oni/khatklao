@@ -2,7 +2,7 @@
 // with the whole app in it, programs run in workers of their own, progress stays on the device.
 "use strict";
 const klao = (() => {
-  const BUILD = "4ee155c7703b3661", SIZES = JSON.parse('{"klao.zip": 108039, "py/pyodide.asm.mjs": 1250259, "py/pyodide.asm.wasm": 9597892, "py/python_stdlib.zip": 2545550, "lua/lib/Luau.Web.Asyncify.js": 1309517}'), LIMIT = 5000, MOST = 200000;
+  const BUILD = "3cff5ad94add6381", SIZES = JSON.parse('{"klao.zip": 108856, "py/pyodide.asm.mjs": 1250259, "py/pyodide.asm.wasm": 9597892, "py/python_stdlib.zip": 2545550, "lua/lib/Luau.Web.Asyncify.js": 1309517}'), LIMIT = 5000, MOST = 200000;
 
   // ---------- saved on this device ----------
   const base = new Promise((done, fail) => {
@@ -120,9 +120,11 @@ const klao = (() => {
     if (box) box.textContent = "โหลดครบแล้ว กำลังปลุกเกลา…";
   }
 
+  let settle;
+  const kept = new Promise(done => settle = done);  // whether everything is on the device, so that no connection is needed
   async function offline() {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-    if (!navigator.serviceWorker) return;
+    if (!navigator.serviceWorker) return settle(false);
     try {
       const reg = await navigator.serviceWorker.register("sw.js");
       const offer = w => { if (w && navigator.serviceWorker.controller) toastButton("มีเวอร์ชันใหม่แล้ว", "อัปเดตเลย", () => w.postMessage("now")); };
@@ -130,7 +132,11 @@ const klao = (() => {
       reg.addEventListener("updatefound", () => { const w = reg.installing; w.addEventListener("statechange", () => { if (w.state === "installed") offer(w); }); });
       let had = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) location.reload(); had = true; });
-    } catch (e) { console.error(e); }
+      const first = !had;
+      await navigator.serviceWorker.ready;
+      settle(true);
+      if (first) toast("เก็บลงเครื่องครบแล้ว ปิดเน็ตเล่นได้เลย");
+    } catch (e) { console.error(e); settle(false); }
   }
 
   // ---------- one window at a time, or the older one would save over the newer ----------
@@ -155,5 +161,5 @@ const klao = (() => {
   const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 
-  return { api, run, warm, installed, apple, get canInstall() { return !!offerInstall; }, async install() { const e = offerInstall; if (e) { e.prompt(); await e.userChoice; offerInstall = null; dispatchEvent(new Event("installable")); } } };
+  return { api, run, warm, installed, apple, kept, get canInstall() { return !!offerInstall; }, async install() { const e = offerInstall; if (e) { e.prompt(); await e.userChoice; offerInstall = null; dispatchEvent(new Event("installable")); } } };
 })();

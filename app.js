@@ -193,58 +193,43 @@ function editor(code, l, label, changed, submit) {
 }
 
 // ---------- เกลา, the coach ----------
-// Claw'd, drawn on its own 12 x 8 grid. It has no mouth, so eyes, arms and small pixel props carry each mood.
-const dots = (x, y, rows, size = .5) => rows.flatMap((row, j) => [...row].map((c, i) => c === "#" ? `M${x + i * size} ${y + j * size}h${size}v${size}h${-size}z` : "")).join("");
-const SPARK = [".#.", "###", ".#."];
-const KLAO = `<svg viewBox="-1 -3 14 11" shape-rendering="crispEdges" aria-hidden="true"><g class="all">
-  <path class="skin" d="M2 5h1v3h-1zM4 5h1v3h-1zM7 5h1v3h-1zM9 5h1v3h-1z"/>
-  <g class="top">
-    <path class="skin" d="M2 0h8v6h-8z"/>
-    <path class="skin on-idle on-think" d="M0 2h2v2h-2zM10 2h2v2h-2z"/>
-    <path class="skin on-happy on-wow" d="M0 -1h1v2h1v2h-2zM11 -1h1v4h-2v-2h1z"/>
-    <path class="skin on-puzzled" d="M0 2h2v2h-2zM11 -1h1v4h-2v-2h1z"/>
-    <path class="skin on-oops" d="M0 3h2v2h-1v1h-1zM10 3h2v3h-1v-1h-1z"/>
-    <path class="on-idle eyes" d="M3 1h1v1h-1zM8 1h1v1h-1z"/>
-    <path class="on-think" d="M3.5 .5h1v1h-1zM8.5 .5h1v1h-1z"/>
-    <path class="on-puzzled" d="M3 1h1v1h-1zM8 1.5h1v.5h-1z"/>
-    <path class="on-happy" d="${dots(2.5, .75, [".##.", "####", "#..#"])}${dots(7.5, .75, [".##.", "####", "#..#"])}"/>
-    <path class="on-oops" d="${dots(2.75, .75, ["##.", ".##", "##."])}${dots(7.75, .75, [".##", "##.", ".##"])}"/>
-    <g class="on-wow"><path d="M2.75 .75h1.5v1.5h-1.5zM7.75 .75h1.5v1.5h-1.5z"/><path d="M3.25 1h.5v.5h-.5zM8.25 1h.5v.5h-.5z" fill="#fff"/></g>
-  </g></g>
-  <path class="prop on-think" d="M4.5 -1.5h.5v.5h-.5zM5.75 -1.5h.5v.5h-.5zM7 -1.5h.5v.5h-.5z"/>
-  <path class="prop on-puzzled" d="${dots(5.25, -3, ["##.", "..#", ".#.", "...", ".#."])}"/>
-  <path class="on-oops" fill="#3d93c4" d="${dots(10.5, -1.5, ["..#", ".##", "###", "##."])}"/>
-  <path class="on-wow" fill="#d99a12" d="${dots(2, -2.5, SPARK)}${dots(5.25, -3, SPARK)}${dots(8.5, -2.5, SPARK)}"/>
-</svg>`;
 const BADGES = { "!!": ["best", "สุดยอด"], "!": ["great", "เยี่ยม"], ok: ["fine", "ผ่าน"], "?!": ["close", "เกือบ"], "?": ["miss", "พลาด"], "??": ["broken", "พัง"] };
 
 const thaiVoice = () => "speechSynthesis" in window && speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith("th"));
 
+const SAID = { "bro": "โบร", "NPC": "เอ็นพีซี", "cooked": "คุกด์", "crash out": "แครชเอาต์", "yap": "แย็ป", "mog ": "ม็อก ", "W ": "ดับเบิลยู ", "code": "โค้ด" };  // the Thai voice stumbles over these
 function aloud(text) {
   if (!S.progress.voice || !thaiVoice()) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replaceAll("bro", "โบร"));
+  const u = new SpeechSynthesisUtterance(Object.entries(SAID).reduce((t, [word, thai]) => t.replaceAll(word, thai), text));
   u.voice = thaiVoice(); u.lang = "th-TH"; u.rate = 1.05;
   speechSynthesis.speak(u);
 }
 
 function coachBox() {
-  const face = h("div", { className: "klao" }), bubble = h("div", { className: "bubble", "aria-live": "polite" }), acts = h("div", { className: "acts" });
+  const face = h("div", { className: "klao" }), tag = h("span", { className: "tag", "aria-hidden": "true" }), bubble = h("div", { className: "bubble", "aria-live": "polite" }), acts = h("div", { className: "acts" });
   face.innerHTML = KLAO;
-  const el = h("aside", { className: "coach", "aria-label": "เกลา โค้ชของคุณ" }, face, h("div", { className: "talk" }, bubble, acts));
+  const el = h("aside", { className: "coach", "aria-label": "เกลา โค้ชของคุณ" }, h("div", {}, face, tag), h("div", { className: "talk" }, bubble, acts));
   let quiet;
+  // Pose, caption, a moment of movement and, unless silent, the sound that goes with it.
+  function pose(mood, { caption = TAGS[mood] || "", ms = 1500, silent = false } = {}) {
+    el.dataset.mood = mood; tag.textContent = caption;
+    el.classList.remove("talking"); void el.offsetWidth; el.classList.add("talking");
+    clearTimeout(quiet);
+    quiet = setTimeout(() => el.classList.remove("talking"), ms);
+    return silent ? Promise.resolve(0) : loud.play(mood);
+  }
   return {
-    el, acts,
-    say(s) {
-      el.dataset.mood = s.mood;
+    el, acts, pose,
+    // While code is being written: a change of clothes, and nothing that disturbs.
+    cooking() { if (el.dataset.mood !== "cook") { el.dataset.mood = "cook"; tag.textContent = TAGS.cook; } },
+    say(s, silent) {
       const badge = BADGES[s.badge], answer = s.ask && h("p", { className: "answer", hidden: true }, s.ask.a);
       const open = s.ask && h("button", { className: "btn small", type: "button", onclick: () => { answer.hidden = false; open.remove(); } }, "ดูแนวคำตอบ");
       bubble.replaceChildren(...[h("p", { className: "said" }, badge && h("span", { className: "badge " + badge[0], role: "img", "aria-label": badge[1] }, s.badge === "ok" ? "✓" : s.badge), h("b", {}, inline(s.head))), s.text && h("p", {}, inline(s.text))].filter(Boolean));
       if (s.ask) bubble.append(h("p", { className: "asked" }, s.ask.q), open, answer);
-      el.classList.remove("talking"); void el.offsetWidth; el.classList.add("talking");
-      clearTimeout(quiet);
-      quiet = setTimeout(() => el.classList.remove("talking"), Math.min(3200, 500 + (s.text || "").length * 22));
-      aloud([s.head, s.text, s.ask && s.ask.q].filter(Boolean).join(" ").replaceAll("`", ""));
+      pose(s.mood, { caption: s.caption, silent, ms: Math.max(1500, Math.min(3200, 500 + (s.text || "").length * 22)) })
+        .then(wait => setTimeout(() => el.isConnected && aloud([s.head, s.text, s.ask && s.ask.q].filter(Boolean).join(" ").replaceAll("`", "")), wait * 800));
     },
   };
 }
@@ -253,9 +238,9 @@ function voiceButton() {
   if (!thaiVoice()) return null;
   const b = h("button", { className: "btn quiet", type: "button", "aria-pressed": String(S.progress.voice), onclick: () => {
     S.progress.voice = !S.progress.voice; keep("voice", S.progress.voice);
-    b.textContent = S.progress.voice ? "ปิดเสียงเกลา" : "เปิดเสียงเกลา"; b.setAttribute("aria-pressed", String(S.progress.voice));
+    b.textContent = S.progress.voice ? "ปิดเสียงพูด" : "เปิดเสียงพูด"; b.setAttribute("aria-pressed", String(S.progress.voice));
     if (S.progress.voice) aloud("ได้ยินแล้วใช่ไหม"); else speechSynthesis.cancel();
-  } }, S.progress.voice ? "ปิดเสียงเกลา" : "เปิดเสียงเกลา");
+  } }, S.progress.voice ? "ปิดเสียงพูด" : "เปิดเสียงพูด");
   return b;
 }
 
@@ -309,7 +294,7 @@ function langPicker(redraw) {
   return h("div", { className: "pick", role: "group", "aria-label": "ภาษา" }, Object.entries(LANGS).map(([k, name]) =>
     h("button", { type: "button", "aria-disabled": S.runtimes[k] ? null : "true", "aria-pressed": String(k === lang),
       onclick: () => {
-        if (!S.runtimes[k]) return toast(WEB ? `${name} เล่นได้ในแอปบนคอมนะ` : "ยังไม่มีตัวรันภาษานี้ในเครื่อง");
+        if (!S.runtimes[k]) return toast(WEB ? `${name} เล่นบนเว็บไม่ได้นะ มีเฉพาะในโปรแกรมบนคอม` : "ยังไม่มีตัวรันภาษานี้ในเครื่อง");
         lang = k; keep("lang", k); WEB && WEB.warm(k); redraw();
       } }, name)));
 }
@@ -366,7 +351,7 @@ function exercise(p, work) {
   const next = () => openExercise(p.grit, p.mode, work, true);
   const submit = () => check.disabled || check.click();
   const saveDraft = debounce((id, l, text) => { S.progress.drafts[`${id}/${l}`] = text; keep("draft", { id, lang: l, text }); }, 700);
-  const typed = text => { drafts[slot] = text; saveDraft(p.id, lang, text); };
+  const typed = text => { drafts[slot] = text; saveDraft(p.id, lang, text); if (!passed) klao.cooking(); };
 
   // The working side: one input per kind of exercise.
   if (p.mode === "write" || p.mode === "fix") {
@@ -389,6 +374,7 @@ function exercise(p, work) {
     const r = await api("check", body);
     attempts.push({ ...r, inputs: body.inputs });
     show(r);
+    if (matchMedia("(max-width: 760px)").matches) { result.before(klao.el); klao.el.scrollIntoView({ block: "start" }); }  // on a phone เกลา comes down to where the answer is
     klao.say(r.coach);
   }, "กำลังรัน…") }, p.mode === "predict" ? "ตรวจคำตอบ" : p.mode === "break" ? "ลองค่านี้" : "ตรวจ code");
 
@@ -436,12 +422,12 @@ function exercise(p, work) {
     // Hints already given can be read again: after the last one the button goes back to the first.
     const i = turn++ % p.hints.length;
     shown = Math.max(shown, i + 1);
-    klao.say({ mood: "think", head: `ใบ้ที่ ${i + 1} จาก ${p.hints.length}`, text: p.hints[i] });
+    klao.say({ mood: "think", head: `ใบ้ที่ ${i + 1} จาก ${p.hints.length}`, text: p.hints[i] }, true);
     hintBtn.textContent = shown < p.hints.length ? "ใบ้อีก" : "ดูคำใบ้อีกรอบ";
   } }, "ขอใบ้หน่อย");
   let turn = 0;
   const again = h("button", { className: "btn", type: "button", onclick: next }, "โจทย์ใหม่");
-  klao.acts.append(hintBtn, again, ...[voiceButton()].filter(Boolean));
+  klao.acts.append(hintBtn, again, ...[voiceButton()].filter(Boolean), soundButton());
   let sure = false;
   const giveUp = h("button", { className: "btn quiet", type: "button", onclick: () => {
     if (!sure) { sure = true; giveUp.textContent = "ดูเฉลยแล้วข้อนี้จะไม่นับ กดอีกครั้งเพื่อดู"; return; }
@@ -449,7 +435,7 @@ function exercise(p, work) {
       const a = await api("reveal", { id: p.id });
       passed = true;
       again.classList.add("main");
-      klao.say({ mood: "idle", head: "ไม่เป็นไร ดูเฉลยแล้วเรียนจากมัน", text: "อ่านวิธีคิดให้เข้าใจก่อน แล้วกดโจทย์ใหม่ลองข้อแนวเดียวกันด้วยตัวเองอีกที" });
+      klao.say({ mood: "idle", caption: "แพ้เสียงในหัว", head: "แพ้เสียงในหัวจนได้ ไม่เป็นไร", text: "อ่านวิธีคิดให้เข้าใจก่อน แล้วกดโจทย์ใหม่ลองข้อแนวเดียวกันด้วยตัวเองอีกที" });
       result.replaceChildren(...[p.mode === "predict" && h("pre", { className: "out" }, a.answer), after(a, false)].filter(Boolean));
       giveUp.remove();
     });
@@ -469,11 +455,11 @@ function exercise(p, work) {
         h("tbody", {}, p.examples.map(e => h("tr", {}, h("td", {}, `${fn}(${e.args})`), h("td", {}, e.want))))))),
     h("div", {}, field.el, h("div", { className: "acts" }, check, reset, review, giveUp), result));
   work.prepend(klao.el);
-  klao.say(p.coach);
+  klao.say(p.coach, true);
   // One gentle nudge if nothing has been checked for a while.
   clearTimeout(nudge);
   nudge = setTimeout(() => {
-    if (work.isConnected && !passed && !attempts.length && !document.hidden) klao.say({ mood: "think", head: "ยังอยู่ไหม bro", text: "ติดตรงไหนกดขอใบ้ได้นะ หรือเขียนเท่าที่คิดออกแล้วกดตรวจดูก่อนก็ได้ ผิดไม่เสียอะไร" });
+    if (work.isConnected && !passed && !attempts.length && !document.hidden) klao.say({ mood: "stare", head: "ยังอยู่ไหม bro", text: "ติดตรงไหนกดขอใบ้ได้นะ หรือเขียนเท่าที่คิดออกแล้วกดตรวจดูก่อนก็ได้ ผิดไม่เสียอะไร" });
   }, 150000);
 }
 let nudge;
@@ -576,7 +562,7 @@ async function mock(only) {
       h("p", { className: "soft" }, list.length > 1 ? `คำถาม ${i + 1} จาก ${list.length}: ${I.criteria[q.area]}` : I.criteria[q.area]),
       klao.el, given && viewer(given.code[lang], lang), time, notes,
       h("div", { className: "acts" }, spoke, h("button", { className: "btn quiet", type: "button", onclick: () => { leave && leave(); interviewPage(); } }, "ออกจากการซ้อม")), below));
-    klao.say({ mood: "idle", head: q.q, text: "พูดตอบออกเสียงเหมือนนั่งอยู่ต่อหน้ากรรมการจริงๆ จบแล้วค่อยกด" });
+    klao.say({ mood: "idle", head: q.q, text: "พูดตอบออกเสียงเหมือนนั่งอยู่ต่อหน้ากรรมการจริงๆ จบแล้วค่อยกด" + (i ? "" : "\nห้องนี้เราเก็บมีมไว้ก่อน ฝึกพูดสุภาพแบบวันจริงกัน") }, true);
     scrollTo(0, 0);
   };
 
@@ -594,7 +580,7 @@ async function mock(only) {
     const slow = long.length ? `มี ${long.length} คำถามที่พูดเกินเวลา ลองเหลือเรื่องเดียวต่อหนึ่งคำตอบ` : "";
     klao.say(!missed.length ? { mood: "wow", badge: "!!", head: "ครบทุกประเด็นเลย bro", text: slow || "รอบหน้าลองพูดโดยไม่จดอะไรเลยดู" }
       : missed.length <= all / 2 ? { mood: "happy", badge: "!", head: "โครงดีแล้ว", text: "เก็บประเด็นที่ขาดข้างล่างไปเติม แล้วซ้อมคำถามเดิมอีกรอบ " + slow }
-      : { mood: "think", badge: "?!", head: "ยังตอบสั้นไป", text: "ไม่ต้องจำคำตอบทั้งประโยค จำแค่สามประเด็นต่อคำถามก็พอ แล้วเล่าจากเรื่องจริงของตัวเอง " + slow });
+      : { mood: "think", badge: "?!", head: "ยังตอบสั้นไป", text: "ไม่ต้องจำคำตอบทั้งประโยค จำแค่สามประเด็นต่อคำถามก็พอ แล้วเล่าจากเรื่องจริงของตัวเอง " + slow }, true);
     scrollTo(0, 0);
   };
   step();
@@ -619,7 +605,8 @@ const phone = (document.querySelector("meta[name=phone]") || {}).content || ""; 
 function installer() {
   if (!WEB || WEB.installed) return null;
   if (WEB.canInstall) return h("button", { className: "btn main", type: "button", onclick: () => WEB.install() }, "ติดตั้งขัดเกลาไว้ในเครื่อง");
-  return h("p", {}, WEB.apple ? "เปิดหน้านี้ใน Safari กดปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”" : "เปิดเมนูของเบราว์เซอร์ แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก”");
+  return h("p", {}, WEB.apple ? "เปิดหน้านี้ใน Safari กดปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”" : TOUCH ? "เปิดเมนูของเบราว์เซอร์ แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก”"
+    : "ใน Chrome หรือ Edge กดไอคอนติดตั้งท้ายช่องที่อยู่เว็บ ส่วนเบราว์เซอร์ที่ไม่มีไอคอนนี้ เปิดลิงก์เดิมตอนไม่มีเน็ตได้เหมือนกัน");
 }
 
 function devicesPage() {
@@ -652,15 +639,18 @@ function devicesPage() {
   const spot = h("div", {}), fill = () => spot.replaceChildren(...[installer()].filter(Boolean));
   fill();
   WEB && addEventListener("installable", function again() { if (spot.isConnected) fill(); else removeEventListener("installable", again); });
+  const ready = h("p", { className: "tip", "aria-live": "polite" }, "กำลังเก็บของลงเครื่องให้เล่นแบบไม่มีเน็ต…");
+  WEB && WEB.kept.then(ok => { ready.textContent = ok ? "✓ เก็บลงเครื่องครบแล้ว ปิดเน็ตเล่นได้เลย" : "เบราว์เซอร์นี้เก็บไว้เล่นแบบไม่มีเน็ตไม่ได้ ลองเปิดใน Chrome, Edge หรือ Safari"; });
   main.replaceChildren(h("div", { className: "head" }, h("div", {}, h("h1", {}, "เล่นเครื่องอื่น"), h("p", { className: "soft" }, "ความคืบหน้าเก็บอยู่ในเครื่องใครเครื่องมัน ไม่มีบัญชีและไม่ส่งไปที่ไหน"))),
     h("div", { className: "devices" },
-      !WEB && phone && h("section", {}, h("h2", {}, "เล่นบนมือถือ"),
-        h("p", {}, "สแกนด้วยกล้องมือถือ แล้วติดตั้งลงหน้าจอโฮม เล่นได้ทั้งวันไม่ต้องเปิดคอม ไม่ต้องใช้เน็ต"),
+      !WEB && phone && h("section", {}, h("h2", {}, "เล่นบนมือถือหรือคอมเครื่องอื่น"),
+        h("p", {}, "มือถือให้สแกน คอมให้เปิดลิงก์ แล้วติดตั้งไว้ในเครื่อง เปิดตอนมีเน็ตแค่ครั้งแรก หลังจากนั้นเล่นแบบไม่มีเน็ตได้เลย"),
         h("img", { className: "qr", src: "qr.svg", alt: "QR ไปหน้าเว็บของขัดเกลา" }),
         h("p", { className: "acts" }, h("a", { href: phone, target: "_blank", rel: "noopener" }, phone.replace("https://", "")), h("button", { className: "btn quiet", type: "button", onclick: () => copy(phone, "คัดลอกลิงก์แล้ว") }, "คัดลอกลิงก์")),
-        h("p", { className: "soft small" }, "บนมือถือมี Python, JavaScript และ Luau ส่วน C# เล่นได้บนคอมเครื่องนี้")),
+        h("p", { className: "soft small" }, "บนเว็บมี Python, JavaScript และ Luau ส่วน C# เล่นได้ในโปรแกรมบนคอมเครื่องนี้")),
+      WEB && ready,
       WEB && !WEB.installed && h("section", {}, h("h2", {}, "ลงเป็นแอป"),
-        h("p", {}, WEB.apple ? "ลงก่อนเริ่มเล่นนะ เพราะ iPhone เก็บความคืบหน้าใน Safari กับในแอปแยกกัน" : "เปิดจากหน้าจอโฮมได้เลย เล่นได้ตอนไม่มีเน็ตด้วย"), spot),
+        h("p", {}, WEB.apple ? "ลงก่อนเริ่มเล่นนะ เพราะ iPhone เก็บความคืบหน้าใน Safari กับในแอปแยกกัน" : TOUCH ? "เปิดจากหน้าจอโฮมได้เลย เล่นได้ตอนไม่มีเน็ตด้วย" : "ได้ไอคอนกับหน้าต่างของตัวเอง เปิดเล่นได้เลยไม่ต้องพิมพ์ลิงก์"), spot),
       h("section", {}, h("h2", {}, "ส่งความคืบหน้าออกไป"), h("p", {}, "ด่านที่ผ่าน โปรเจกต์ และเรื่องเล่าผลงานจะอยู่ในไฟล์นี้ เก็บไว้เป็นตัวสำรองก็ได้"), h("div", { className: "acts" }, send, copyIt)),
       h("section", {}, h("h2", {}, "รับจากอีกเครื่อง"), h("p", {}, "ระบบจะรวมสองเครื่องเข้าด้วยกัน ด่านที่ผ่านในเครื่องนี้ไม่หาย"), h("div", { className: "acts" }, pick, file), box, h("div", { className: "acts" }, paste))));
 }
